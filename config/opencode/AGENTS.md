@@ -18,7 +18,9 @@
 
 1. After every major tasks, please log the progress in .agent-files/log/file-name.md files. 
 2. Name the log files with procedural numbers-topic/task name. example 01-review-project.md
-3. If temporary scripts are used, please record the overview of the steps taken by those scripts in the log file.
+3. Before creating a new log, always list `.agent-files/log/` and check existing numbers first. Use the next number after the highest existing one (e.g. if `01-` and `03-` exist, use `04-`). Never reuse, overwrite, or blindly guess a number.
+4. Note: existing logs may have been consolidated, so numbers present in-folder win over numbers mentioned in older logs.
+5. If temporary scripts are used, please record the overview of the steps taken by those scripts in the log file.
 
 # Kubeconfig & Context Rule
 
@@ -32,3 +34,15 @@
 1. **Preserve User Identity:** If a task or test requires changing Git user credentials (`user.name` or `user.email`), agents must record the original values before making any modifications.
 2. **Prefer Local or Ephemeral Configs:** Avoid modifying global Git configuration (`--global`). Prefer repository-local configs (`git config user.name ...`), command-line overrides (`git -c user.name="..." -c user.email="..." commit ...`), or environment variables (`GIT_AUTHOR_NAME`, `GIT_COMMITTER_NAME`, etc.) whenever possible.
 3. **Mandatory Restoration:** If Git user configurations (`user.name` or `user.email`) are altered for testing or automated tasks, agents must ALWAYS restore them to their original values immediately upon completion of the task.
+
+# Company Information Sanitization Rule
+
+**Applies to every project under `$HOME/repos/personal` (the default workspace root).**
+
+1. **Never Commit Corporate Details:** Do not write employer/customer company names, corporate email or web domains, internal hostnames, internal cluster/namespace/tenant identifiers, employee IDs or corporate usernames, proprietary service/API/application names, or real credentials into any project file. This includes READMEs, docs, code, comments, sample configs, test fixtures, scripts, generated reports/CSVs, filenames, commit messages, branch names, and screenshots.
+2. **Sanitize While Writing, Not After:** Use neutral placeholders from the start: `example.com` / `example.org` for hosts, `<company>` or `example` for organization names, `source-env` / `target-env` / `prod`, `developer1` / `admin` for users, and generic service names (`payment-service`, `customer-service`, `SampleApp`).
+3. **Never Copy Real Values Forward:** Do not paste values from live `.env` files, kubeconfigs, logs, database dumps, API responses, or tickets into project files, examples, comments, or chat output. Refer to them abstractly (e.g., "the configured control plane URL").
+4. **Runtime Configuration Stays Local:** When a script genuinely needs a real endpoint or credential to run, read it from an untracked local file (e.g., `.env`) or environment variable. Committed defaults and `--help` text must always show placeholders. Ensure such local files are git-ignored and never echoed in output.
+5. **Verify Before Finishing:** Before completing any task in these projects, scan the working tree case-insensitively for known company keywords, domains, employee IDs, and internal hostnames (for example: `grep -ri "<keyword>" --exclude-dir=.git .`). Every scan must return zero matches for committed content. Report anything found in untracked runtime config instead of "fixing" it in place if doing so would break the setup.
+6. **Handle Existing Leaks Safely:** If corporate details already exist in tracked files, sanitize them and note the affected files. If they exist only in Git history, report it and ask for explicit approval before any history rewrite. Never rewrite history unilaterally.
+7. **Flag Out-of-Scope Identifiers:** If a file contains other corporate identifiers (alternate domains, product names, employee handles) that the user did not explicitly ask to remove, flag them and ask before mass-renaming, since renaming business identifiers (API names, roles) can break runtime behavior.
