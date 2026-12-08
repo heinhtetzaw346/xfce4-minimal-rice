@@ -13,42 +13,73 @@ export MMR=/media/fureasu/DATA/MMR
 export sshu=/media/fureasu/DATA/DevOps/sshu
 
 #prompt decoration section
-#colors
-C0="\[\e[0m\]"    #colorless(white)
-C1="\[\e[1;31m\]" #red
-C2="\[\e[1;32m\]" #green
-C3="\[\e[1;33m\]" #yellow
-C4="\[\e[1;34m\]" #blue
-C5="\[\e[1;35m\]" #violet
-C6="\[\e[1;36m\]" #cyan
-C7="\[\e[1;37m\]" #gray
+# Colors
+C0="\[\e[0m\]"    # reset
+C1="\[\e[1;31m\]" # red
+C2="\[\e[1;32m\]" # green
+C3="\[\e[1;33m\]" # yellow
+C4="\[\e[1;34m\]" # blue
+C5="\[\e[1;35m\]" # violet
+C6="\[\e[1;36m\]" # cyan
+C7="\[\e[1;37m\]" # white/gray
 
-#short pwd
-short_pwd() { pwd | sed -e "s|$HOME|~|" -e 's|\(/.\)[^/]*/|\1/|g'; }
-#kubectl context
-kubectl_context() { 
+# Capture last exit code before any prompt functions run
+PROMPT_COMMAND='EXIT_CODE=$?'
+
+# Color the prompt symbol green on success, red on failure
+exit_color() {
+    if [[ $EXIT_CODE -eq 0 ]]; then
+        printf '\e[1;32m'
+    else
+        printf '\e[1;31m'
+    fi
+}
+
+# Pure-Bash Fish-style path truncation (zero subshells)
+short_pwd() {
+    local p="${PWD/#$HOME/\~}"
+    [[ "$p" == "/" || "$p" == "~" ]] && { echo "$p"; return; }
+
+    local IFS='/'
+    local parts=($p)
+    local out=""
+    local count=${#parts[@]}
+
+    for ((i=0; i<count-1; i++)); do
+        if [[ -z "${parts[i]}" ]]; then
+            out+="/"
+        elif [[ "${parts[i]}" == .* ]]; then
+            out+="${parts[i]:0:2}/"
+        else
+            out+="${parts[i]:0:1}/"
+        fi
+    done
+    echo "${out}${parts[count-1]}"
+}
+
+# Safe Git branch wrapper
+git_status() {
+    declare -F __git_ps1 >/dev/null && __git_ps1 " (%s)"
+}
+
+# Kubectl context (toggled via show-kctx / hide-kctx)
+kubectl_context() {
     local output
     output=$(kubectl config current-context 2>/dev/null)
-    if [ "$output" = "" ]; then
-        output="none"
-    fi
-    output="⚓$output"
-    echo "$output"
+    [[ -z "$output" ]] && output="none"
+    echo "⚓ $output"
 }
 
-#recording status
+# Recording status
 recording_status() {
-    local rec_status
-    if [ "$RECORDING" = "true" ]; then
-        rec_status="🎥"
-    else
-        rec_status=""
-    fi
-    echo "$rec_status"
+    [[ "$RECORDING" == "true" ]] && echo " 🎥"
 }
 
-#openvpn3 status
+# OpenVPN3 status (fast-paths via /sys/class/net before spawning binary)
 ovpn_status() {
+    # Skip expensive D-Bus/CLI query if no tun interface exists
+    compgen -G "/sys/class/net/tun*" >/dev/null || return
+
     if command -v openvpn3 >/dev/null 2>&1; then
         local line config_name sessions=()
         while read -r line; do
@@ -57,35 +88,29 @@ ovpn_status() {
                 sessions+=("$config_name")
             fi
         done < <(openvpn3 sessions-list 2>/dev/null)
-        
-        if [ ${#sessions[@]} -gt 0 ]; then
+
+        if [[ ${#sessions[@]} -gt 0 ]]; then
             (IFS=,; echo " [${sessions[*]}]")
         fi
     fi
 }
 
-#cloudflare warp status
+# Cloudflare WARP status (instant interface check)
 warp_status() {
-    if command -v warp-cli >/dev/null 2>&1; then
-        local status
-        status=$(warp-cli status 2>/dev/null)
-        if [[ "$status" =~ "Status update: Connected" ]]; then
-            echo " [WARP]"
-        fi
-    fi
+    [[ -d /sys/class/net/CloudflareWARP ]] && echo " [WARP]"
 }
 
-default_prompt="$C0[$C6🐧 \u@\h:$C4\$(short_pwd)$C0]$C5\$(__git_ps1)$C3\$(ovpn_status)\$(warp_status) \$(recording_status)$C0\n\$ "
-#default prompt
+# Build default prompt
+default_prompt="$C0[$C6🐧 \u@\h:$C4\$(short_pwd)$C0]$C5\$(git_status)$C3\$(ovpn_status)\$(warp_status)\$(recording_status)$C0\n\[\$(exit_color)\]\$$C0 "
+
 export PS1="$default_prompt"
 export PS2="-> "
 
-#prompt with kubectl context
+# Toggle functions for Kubernetes context
 show-kctx() {
     export PS1="$C4(\$(kubectl_context)) $default_prompt"
 }
 
-#prompt without kubectl context
 hide-kctx() {
     export PS1="$default_prompt"
 }
